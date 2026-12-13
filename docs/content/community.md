@@ -14,19 +14,15 @@ verifiable credentials and secret storage. If you derive agent identities,
 verify a peer before releasing a secret, or embed the `agntcy-polis-*` crates,
 the links below are where the work happens.
 
-POLIS is developed within the [A2A project](https://github.com/a2aproject). It
-works with SLIM, Agent Directory, and other infrastructure from
-[AGNTCY](https://github.com/agntcy) for open, vendor-neutral agent
-communication.
+POLIS is developed within the [A2A project](https://github.com/a2aproject),
+for open, vendor-neutral agent communication.
 
 ---
 
 ## Connect with us
 
 - **[A2A Discord server](https://discord.gg/a2aprotocol)** — chat with maintainers and contributors
-- **[AGNTCY Meeting Calendar](https://zoom-lfx.platform.linuxfoundation.org/meetings/agntcy?view=week)** — working group and community meetings
 - **[A2A on GitHub](https://github.com/a2aproject)** — organization home for all A2A projects
-- **[AGNTCY Blogs](https://blogs.agntcy.org/)** — announcements, tutorials, and project updates
 
 ---
 
@@ -41,14 +37,6 @@ communication.
 - :fontawesome-brands-github:{ .lg .middle } **[a2aproject/agentbridge](https://github.com/a2aproject/agentbridge)**
 
     The A2A interconnect across hosts, over SLIM.
-
-- :fontawesome-brands-github:{ .lg .middle } **[agntcy/slim](https://github.com/agntcy/slim)**
-
-    Secure Low-Latency Interactive Messaging — the transport agentbridge uses.
-
-- :fontawesome-brands-github:{ .lg .middle } **[agntcy/dir](https://github.com/agntcy/dir)**
-
-    Agent Directory — federated registry for agent, MCP server, and skill discovery.
 
 </div>
 

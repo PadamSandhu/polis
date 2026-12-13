@@ -15,7 +15,6 @@ extend-ignore-re = [
 # Windows SDDL well-known SID: Built-in Administrators.
 BA = "BA"
 # Project and ecosystem names that dictionaries may not include.
-AGNTCY = "AGNTCY"
 SHADI = "SHADI"
 SLIM = "SLIM"
 agentbridge = "agentbridge"

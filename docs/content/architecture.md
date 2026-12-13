@@ -1,7 +1,8 @@
 # Architecture
 
-POLIS is five library crates and one CLI. They stack bottom-up, and the two
-leaves depend on nothing else in the workspace.
+POLIS is five library crates and one CLI. They stack bottom-up, and the three
+leaves (`did`, `secrets` and `telemetry`) depend on nothing else in the
+workspace.
 
 ```mermaid
 graph BT
@@ -24,20 +25,22 @@ graph BT
 
 ### `agntcy-polis-did`
 
-An Ed25519 identity, its `did:key` encoding, and the JWKS derived from a set
-of them. A leaf: no workspace dependencies and no transport. Anything that
-needs to name an agent can take this crate alone.
+An Ed25519 identity, its `did:key` encoding, agent key derivation, and the
+JWKS derived from a set of DIDs. A leaf: no workspace dependencies and no
+transport. Anything that needs to name an agent can take this crate alone.
+`agntcy-polis-identity` re-exports these types.
 
 ### `agntcy-polis-identity`
 
-Derivation and trust. It turns a human identity source into agent identities,
+Trust, and the readers for human key material. It reads OpenPGP and SSH keys,
 and carries the policy layer: bindings, grants, trust anchors, proof freshness
 and verifiable presentations.
 
-The derivation is HKDF-SHA256 with salt `shadi-agent-derive`, the human key
-material as input, and the agent name as info — producing the 32-byte Ed25519
-seed that becomes the agent's `did:key`. The salt keeps its pre-split name,
-because changing it would change every DID.
+The derivation itself lives in `agntcy-polis-did` and is re-exported here. It
+is HKDF-SHA256 with salt `shadi-agent-derive`, the human's secret key material
+as input, and the agent name as info — producing the 32-byte Ed25519 seed that
+becomes the agent's `did:key`. The salt keeps its pre-split name, because
+changing it would change every DID.
 
 ### `agntcy-polis-credential`
 

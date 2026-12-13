@@ -8,11 +8,14 @@ prove**. Everything here serves one of those.
 An agent identity is an Ed25519 key encoded as a `did:key`. It is not minted
 at random — it is *derived* from a human identity source (an OpenPGP key, an
 SSH key, or raw seed bytes) through HKDF, so the same human and the same agent
-name always yield the same DID, and an agent's name stays traceable to the
-person who runs it.
+name always yield the same DID.
 
-That derivation is reproducible by anyone holding the human's *public* key,
-which is what makes a claimed identity checkable rather than merely asserted.
+The derivation takes the human's *secret* key material as input. Only the
+holder of that secret can re-derive an agent DID and check it with
+`verify-agent-identity`. A peer that has only the human's public key or DID
+cannot re-derive it. Showing a peer which human an agent belongs to is a
+separate step: a binding, which is the human key's signature over the agent
+DID. See [Security Notes](security.md).
 
 ## What may it prove
 

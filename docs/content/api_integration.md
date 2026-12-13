@@ -95,11 +95,15 @@ works in an impl.
 - `session_id` — per-session identifier
 - `verified` — whether verification succeeded
 - `claims` — DID/VC claims
-- `did` — the session's derived agent DID, if identity verification set one
+- `did` — the session's agent DID, if identity verification set one
+- `did_proven` — `true` only when a signature on the message proved `did`
 
 Set `verified` only after validating a presentation. The example above trusts
 the flag because it *is* the example; a real verifier is where the checking
-happens.
+happens. A flag set by the caller is not proof of identity. The crate ships two
+verifiers: `NoopVerifier` always refuses, and `DidProofVerifier` accepts only a
+session whose `did` was proven (`did_proven`), whatever `verified` says. Build
+such a session with `SessionContext::with_proven_did`.
 
 ## Error handling
 

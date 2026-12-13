@@ -4,7 +4,8 @@ Secure secret storage and access primitives for autonomous agents.
 
 ## Goals
 - Provide a stable Rust API to store and retrieve secrets.
-- Support Windows, macOS, iOS, Android, and Linux using OS keystores.
+- Support more platforms with native keystores. Today: macOS, Linux and
+  1Password. See [Status](#status).
 - Minimize in-memory exposure through explicit secret wrappers.
 
 ## Backends

@@ -40,8 +40,8 @@ credentials for software agents, in a few small Rust crates and one CLI.
 <div class="polis-sample" markdown>
 
 Derive an agent's identity from a human key. The same key and the same name
-give the same DID every time, so anyone who holds the human's public key can
-check the result.
+give the same DID every time, so the holder of the human's key can re-derive
+and check the result.
 
 ```bash
 polisctl derive-agent-identity --source ssh --in ./human_ed25519 \
@@ -52,6 +52,7 @@ polisctl derive-agent-identity --source ssh --in ./human_ed25519 \
 Wrote DID Document: ./identities/reviewer.did.json
 Agent: reviewer
 DID: did:key:z6MkkBApVw8mersZ3nW995Xujrf7qLMXN4nKDgGdqVCTe6fR
+Verification Method ID: did:key:z6MkkBApVw8mersZ3nW995Xujrf7qLMXN4nKDgGdqVCTe6fR#z6MkkBApVw8mersZ3nW995Xujrf7qLMXN4nKDgGdqVCTe6fR
 ```
 
 Change only the name, and you get a different agent:
@@ -65,8 +66,8 @@ polisctl derive-agent-identity --source ssh --in ./human_ed25519 \
 DID: did:key:z6MkmV8wYMpDD9Q41YPPDiihJXybMBkMfkvkCwzQ5HncLf4W
 ```
 
-The [full walkthrough](getting_started.md) takes a few minutes. It touches
-neither the network nor the keychain.
+The [full walkthrough](getting_started.md) takes a few minutes. The steps
+above touch neither the network nor the keychain.
 
 </div>
 
@@ -77,8 +78,8 @@ neither the network nor the keychain.
 - **Name an agent**
 
     An Ed25519 key, its `did:key` encoding, and a DID document anyone can
-    check. The key is derived from a human identity, so an agent's name is
-    traceable to the person who runs it.
+    check. The key is derived from a human identity, so the human who holds that
+    key can re-derive it.
 
     [Getting Started](getting_started.md)
 
@@ -128,13 +129,13 @@ swap either one out and keep the identity layer.
 
 ## Build on it
 
-Five library crates and one CLI, published as `agntcy-polis-*`. The two leaves
-depend on nothing else in the workspace.
+Five library crates and one CLI, published as `agntcy-polis-*`. The three
+leaves depend on nothing else in the workspace.
 
 | Crate | What it holds |
 |---|---|
-| `agntcy-polis-did` | An Ed25519 identity, its `did:key` encoding and the JWKS. A leaf. |
-| `agntcy-polis-identity` | Derivation, bindings, grants, trust anchors and proof freshness. |
+| `agntcy-polis-did` | An Ed25519 identity, its `did:key` encoding, agent key derivation and the JWKS. A leaf. |
+| `agntcy-polis-identity` | Bindings, grants, trust anchors, proof freshness, and the OpenPGP and SSH readers. |
 | `agntcy-polis-credential` | SD-JWT VC holder and verifier, DCQL, release policy and the vault. |
 | `agntcy-polis-secrets` | Keychain-backed secret storage with access verification. A leaf. |
 | `agntcy-polis-telemetry` | OpenTelemetry initialisation and tracing sinks. A leaf. |

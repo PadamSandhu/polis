@@ -1,13 +1,15 @@
 # polis_identity
 
-Ed25519 agent identities expressed as `did:key`.
+Trust policy and identity readers for Ed25519 agents expressed as `did:key`.
 
-Carries the key material and encodings a JWT identity layer needs:
+The identity type, the `did:key` encoding, agent key derivation, PKCS#8 PEM
+keys and JWKS all live in [`polis_did`](../polis_did). This crate re-exports
+them and adds:
 
-- PKCS#8 PEM private key, for the signer.
-- JWK and JWKS public keys, for the verifier — a JWKS doubles as the DID
-  allow-list.
+- Readers for human key material: OpenPGP (`openpgp` feature) and OpenSSH.
+- Bindings, channel grants, trust anchors and proof freshness.
+- DID proofs and the verifiable-presentation layer.
+- `agent_identity_from_env`, which reads the identity from `POLIS_AUTH=did`
+  with `POLIS_HUMAN_SEED` or `POLIS_AGENT_KEY`.
 
-Only `did:key` with Ed25519 is supported, per the DID design note. The DID
-encoding itself lives in [`polis_did`](../polis_did); this crate is the agent
-identity built on top of it.
+Only `did:key` with Ed25519 is supported, per the DID design note.

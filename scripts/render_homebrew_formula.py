@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Copyright AGNTCY Contributors (https://github.com/agntcy)
+# Copyright A2A Contributors (https://github.com/a2aproject)
 # SPDX-License-Identifier: Apache-2.0
 
 from __future__ import annotations
@@ -20,11 +21,12 @@ TAG_PATTERN = re.compile(r"^agntcy-polis-cli-v(?P<version>[0-9A-Za-z.+-]+)$")
 DEFAULT_OUTPUT = ROOT / "Formula" / "polisctl.rb"
 CLASS_NAME = "Polisctl"
 BINARY_NAME = "polisctl"
-USER_AGENT = "agntcy-release-tooling"
+USER_AGENT = "a2a-release-tooling"
 
 FORMULA_HEADER = textwrap.dedent(
     """\
     # Copyright AGNTCY Contributors (https://github.com/agntcy)
+    # Copyright A2A Contributors (https://github.com/a2aproject)
     # SPDX-License-Identifier: Apache-2.0
 
     """

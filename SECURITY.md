@@ -2,7 +2,8 @@
 
 The polis project team welcomes security reports and is committed to
 providing prompt attention to security issues. Security issues should be
-reported privately via [security@agntcy.org](mailto:security@agntcy.org).
+reported privately with
+[GitHub private vulnerability reporting](https://github.com/a2aproject/polis/security/advisories/new).
 Security issues should not be reported via the public GitHub Issue tracker.
 
 ## Vulnerability coordination
@@ -15,7 +16,8 @@ users of polis, and maintainers of upstream dependencies if applicable.
 
 Downstream project maintainers and polis users can request participation in
 coordination of applicable security issues by sending your contact email address,
-GitHub username(s) and any other salient information to [security@agntcy.org](mailto:security@agntcy.org).
+GitHub username(s) and any other salient information through
+[GitHub private vulnerability reporting](https://github.com/a2aproject/polis/security/advisories/new).
 Participation in security issue coordination processes is at the discretion of the polis team.
 
 ## Security advisories

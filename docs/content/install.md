@@ -1,8 +1,9 @@
 # Install the CLI
 
-You can install `polisctl` with Homebrew (macOS and Linux) or build it from
-source. Each release also carries prebuilt archives, with a SHA-256 checksum,
-on the [releases page](https://github.com/a2aproject/polis/releases).
+You can install `polisctl` with Homebrew (macOS and Linux), WinGet (Windows),
+`cargo install agntcy-polis-cli`, or build it from source. Each release also
+carries prebuilt archives, with a SHA-256 checksum, on the
+[releases page](https://github.com/a2aproject/polis/releases).
 
 ## Homebrew
 
@@ -31,10 +32,16 @@ inside a checkout.
 
 Some commands need platform support:
 
-- **OpenPGP input** (`did-from-gpg`, `derive-agent-did` with a GPG source)
-  reads an exported key file. It does not shell out to `gpg`.
-- **Secret storage** uses the OS keychain. On Linux that is a Secret Service
-  provider; on macOS, the login keychain.
+- **OpenPGP input** (`did-from-gpg`, `derive-agent-did`, and
+  `derive-agent-identity --source gpg`) reads an exported key file. It does not
+  shell out to `gpg`.
+- **Secret storage** depends on the platform. On macOS it is the login
+  keychain. On Linux it is an encrypted keyring file, and it stays off until
+  `POLIS_KEYRING_PASSWORD_FILE` names a password file — see
+  [Security Notes](security.md#linux-keyring-file-backend). On other systems,
+  including Windows, the built-in store does nothing, so commands that save to
+  the secret store fail. Set `POLIS_SECRET_BACKEND=onepassword` to use
+  1Password instead; see [Security Notes](security.md#1password-backend).
 
 ## Build
 

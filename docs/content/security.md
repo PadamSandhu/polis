@@ -5,7 +5,8 @@ It does not assume a hostile OS for v1.
 
 !!! info "Reporting a vulnerability"
 
-    Report security issues privately to [security@agntcy.org](mailto:security@agntcy.org),
+    Report security issues privately with
+    [GitHub private vulnerability reporting](https://github.com/a2aproject/polis/security/advisories/new),
     not via the public issue tracker. The project tracks and publishes
     advisories in the [GitHub Security Advisories space](https://github.com/a2aproject/polis/security/advisories) —
     see [SECURITY.md](https://github.com/a2aproject/polis/blob/main/SECURITY.md) for
@@ -68,7 +69,14 @@ DID from the same human source and compare them to stored values.
 If a human DID binding is stored (`{prefix}/{agent}/human_did`), verification
 can additionally assert that the binding matches a specific human DID key.
 
-This check is local and offline. On the wire, a transport that admits peers by
+This check is local and offline. It needs the human's *secret* key material,
+because that is the input to the derivation; a peer that holds only the human
+DID cannot repeat it. The `human_did` value is a string kept in the secret
+store, not a signature. The library also has signed binding certificates
+(`polis_identity::binding`: the human key signs the agent DID, and any peer
+that holds the human DID can check it), but `polisctl` does not issue them.
+
+On the wire, a transport that admits peers by
 DID — such as [agentbridge](https://github.com/a2aproject/agentbridge)'s — verifies
 the *agent* DID against its allow-list, while the human DID is carried for
 display and is not verified, so a peer cannot currently prove which human an
@@ -175,7 +183,7 @@ shadi documents that machinery.
 Two properties hold regardless of the consumer:
 
 - **Verification precedes access.** A caller that has not verified gets
-  `StoreNotFound`-class failures rather than the value.
+  `NotAuthorized` rather than the value.
 - **Disclosure is a decision.** Nothing in POLIS prints a claim value or a
   secret as a side effect of listing or inspecting it.
 
