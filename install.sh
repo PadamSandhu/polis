@@ -4,7 +4,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Install polisctl — the POLIS identity, trust and credential CLI
-# (Linux and macOS; Windows users: use the winget package or the release .zip).
+# (Linux and macOS; Windows users: use the winget package or the release .zip,
+# or install.ps1 as a fallback).
 #
 # Usage:
 #   bash <(curl -fsSL https://raw.githubusercontent.com/a2aproject/polis/main/install.sh)
@@ -203,7 +204,7 @@ resolve_target() {
       esac
       ;;
     *)
-      die "this installer supports Linux and macOS hosts only; Windows users: use the winget package or the release .zip"
+      die "this installer supports Linux and macOS hosts only; Windows users: use the winget package or the release .zip, or run install.ps1 in PowerShell as a fallback"
       ;;
   esac
 }

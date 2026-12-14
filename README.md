@@ -57,7 +57,24 @@ brew install a2aproject/polis/polisctl
 winget install --id AGNTCY.polisctl -e
 ```
 
-There is no install script, and no Intel macOS build: use `cargo install` there.
+Or use the install script, which downloads the latest release archive, checks
+its SHA-256 checksum and installs `polisctl`. On Linux and macOS:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/a2aproject/polis/main/install.sh)
+```
+
+On Windows, as a fallback when WinGet is not an option (PowerShell 5.1 or 7+):
+
+```powershell
+irm https://raw.githubusercontent.com/a2aproject/polis/main/install.ps1 | iex
+```
+
+Set `POLISCTL_VERSION` to pin a version and `POLISCTL_INSTALL_DIR` to choose
+where the binary goes. See [Install the CLI](docs/content/install.md#install-script)
+for the defaults.
+
+There is no Intel macOS build: use `cargo install` there.
 
 ## Status
 

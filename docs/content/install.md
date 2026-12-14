@@ -1,9 +1,55 @@
 # Install the CLI
 
-You can install `polisctl` with Homebrew (macOS and Linux), WinGet (Windows),
-`cargo install agntcy-polis-cli`, or build it from source. Each release also
-carries prebuilt archives, with a SHA-256 checksum, on the
+You can install `polisctl` with the install script (Linux, macOS and Windows),
+Homebrew (macOS and Linux), WinGet (Windows), `cargo install agntcy-polis-cli`,
+or build it from source. Each release also carries prebuilt archives, with a
+SHA-256 checksum, on the
 [releases page](https://github.com/a2aproject/polis/releases).
+
+## Install script
+
+The install script downloads the release archive for your platform, checks its
+SHA-256 checksum and installs `polisctl`. It never asks for administrator
+rights.
+
+On Linux and macOS, run it with `bash` (it does not work with `sh`):
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/a2aproject/polis/main/install.sh)
+```
+
+On Windows, [WinGet](#winget) is the preferred route. As a fallback, run the
+PowerShell script in Windows PowerShell 5.1 or PowerShell 7+:
+
+```powershell
+irm https://raw.githubusercontent.com/a2aproject/polis/main/install.ps1 | iex
+```
+
+Both scripts read these environment variables:
+
+| Variable | Effect |
+|---|---|
+| `POLISCTL_VERSION` | Install a specific version, such as `0.2.1`, `v0.2.1` or `agntcy-polis-cli-v0.2.1`. Default: the latest release. |
+| `POLISCTL_INSTALL_DIR` | Directory for the binary. |
+| `GITHUB_TOKEN` | Optional token for the GitHub API lookup of the latest release, to avoid anonymous rate limits. |
+
+Without `POLISCTL_INSTALL_DIR`, the binary goes to:
+
+- **Linux and macOS:** `/usr/local/bin` when run as root, otherwise
+  `$XDG_BIN_HOME` if set, otherwise `~/.local/bin`.
+- **Windows:** `%LOCALAPPDATA%\Programs\polisctl`.
+
+If that directory is not on `PATH`, the script prints the command to add it.
+For example, to pin a version on Windows:
+
+```powershell
+$env:POLISCTL_VERSION = "0.2.1"
+irm https://raw.githubusercontent.com/a2aproject/polis/main/install.ps1 | iex
+```
+
+The scripts cover the same platforms as the release archives: Linux `x86_64`
+and `aarch64`, macOS on Apple silicon, and Windows `x86_64` (ARM64 Windows runs
+it under emulation).
 
 ## Homebrew
 
@@ -23,6 +69,14 @@ brew install a2aproject/polis/polisctl
 
 The formula covers macOS on Apple silicon (`arm64`) and Linux (`x86_64` and
 `aarch64`). There is no Intel macOS build, use [Build](#build) instead.
+
+## WinGet
+
+```powershell
+winget install --id AGNTCY.polisctl -e
+```
+
+If WinGet is not available, use the [install script](#install-script).
 
 ## Requirements
 
