@@ -1,6 +1,6 @@
 [package]
 name = "agntcy-polis-identity"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2021"
 description = "Ed25519 did:key agent identity primitives for polis."
 license.workspace = true
@@ -11,7 +11,7 @@ repository.workspace = true
 name = "polis_identity"
 
 [dependencies]
-polis_did = { package = "agntcy-polis-did", version = "0.2.0", path = "../polis_did" }
+polis_did = { package = "agntcy-polis-did", version = "0.2.1", path = "../polis_did" }
 ed25519-dalek = { version = "2.2", features = ["pkcs8", "pem"] }
 pkcs8 = { version = "0.11", features = ["pem"] }
 getrandom = "0.4"

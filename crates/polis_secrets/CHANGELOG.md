@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1](https://github.com/a2aproject/polis/compare/agntcy-polis-secrets-v0.6.0...agntcy-polis-secrets-v0.6.1) - 2026-12-15
+
+### Other
+
+- docs review ([#74](https://github.com/a2aproject/polis/pull/74))
+
 ## [0.6.0](https://github.com/agntcy/polis/compare/agntcy-polis-secrets-v0.5.2...agntcy-polis-secrets-v0.6.0) - 2026-12-06
 
 ### Added
