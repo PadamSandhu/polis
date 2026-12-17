@@ -37,8 +37,9 @@ cargo install agntcy-polis-cli
 Each `agntcy-polis-cli` release from the first one cut after the release
 pipeline landed also carries prebuilt archives for Linux (`x86_64` and
 `aarch64`), macOS (`arm64`) and Windows (`x86_64`). Each has a SHA-256
-checksum, a Sigstore bundle and a build-provenance attestation. A Homebrew
-formula and a WinGet manifest follow the release:
+checksum, a Sigstore bundle and a build-provenance attestation. Releases cut
+after the native Windows arm64 build was added also carry a Windows `aarch64`
+archive. A Homebrew formula and a WinGet manifest follow the release:
 
 ```bash
 brew tap a2aproject/polis https://github.com/a2aproject/polis

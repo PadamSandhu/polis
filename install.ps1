@@ -2,8 +2,8 @@
 # Copyright A2A Contributors (https://github.com/a2aproject)
 # SPDX-License-Identifier: Apache-2.0
 #
-# Install polisctl — the POLIS identity, trust and credential CLI (Windows).
-# Linux and macOS users: use install.sh.
+# Install polisctl — the POLIS identity, trust and credential CLI (Windows,
+# x64 and ARM64). Linux and macOS users: use install.sh.
 #
 # Usage (Windows PowerShell 5.1 or PowerShell 7+):
 #   irm https://raw.githubusercontent.com/a2aproject/polis/main/install.ps1 | iex
@@ -20,6 +20,10 @@
 #   POLISCTL_RELEASE_DOWNLOAD_BASE_URL     Override the release asset download base URL.
 #   GITHUB_TOKEN                           Optional token used for the releases API call
 #                                          to avoid anonymous rate limits.
+#
+# On ARM64 Windows the native aarch64 build is installed. Releases published
+# before that build existed only carry the x86_64 archive, so the script falls
+# back to it, which ARM64 Windows runs under emulation.
 
 # Everything runs inside a function and fails with `throw`, never `exit`:
 # under `irm | iex` the script shares the caller's session, and `exit` would
@@ -31,15 +35,24 @@ function Install-Polisctl {
     $repo = 'a2aproject/polis'
     $binaryName = 'polisctl'
     $releasePrefix = 'agntcy-polis-cli-v'
-    $target = 'x86_64-pc-windows-msvc'
 
     # Windows PowerShell 5.1 may not offer TLS 1.2 by default; GitHub requires it.
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-    $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
-    # ARM64 Windows runs the x86_64 build under emulation.
-    if ($arch -notin @('AMD64', 'ARM64')) {
-        throw "unsupported Windows architecture $arch; polisctl is only published for x86_64"
+    # Ask the OS rather than the process: an x64 PowerShell running under
+    # emulation on ARM64 Windows reports AMD64 in PROCESSOR_ARCHITECTURE.
+    $arch = $null
+    try { $arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() } catch { }
+    if (-not $arch) {
+        $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+    }
+    $archName = $arch.ToUpperInvariant()
+    if ($archName -eq 'X64' -or $archName -eq 'AMD64') {
+        $targets = @('x86_64-pc-windows-msvc')
+    } elseif ($archName -eq 'ARM64') {
+        $targets = @('aarch64-pc-windows-msvc', 'x86_64-pc-windows-msvc')
+    } else {
+        throw "unsupported Windows architecture $arch; polisctl is published for x64 and ARM64"
     }
 
     if ($env:POLISCTL_VERSION) {
@@ -74,24 +87,39 @@ function Install-Polisctl {
 
     $installDir = if ($env:POLISCTL_INSTALL_DIR) { $env:POLISCTL_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "Programs\$binaryName" }
     $baseUrl = if ($env:POLISCTL_RELEASE_DOWNLOAD_BASE_URL) { $env:POLISCTL_RELEASE_DOWNLOAD_BASE_URL } else { "https://github.com/$repo/releases/download" }
-    $archiveStem = "$binaryName-v$version-$target"
-    $archiveName = "$archiveStem.zip"
     $releaseUrl = "$($baseUrl.TrimEnd('/'))/$tag"
 
     $workDir = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
     New-Item -ItemType Directory -Path $workDir | Out-Null
     try {
-        $archivePath = Join-Path $workDir $archiveName
-        $checksumPath = "$archivePath.sha256"
-
-        Write-Host "==> downloading $archiveName"
-        try {
-            Invoke-WebRequest -UseBasicParsing -Uri "$releaseUrl/$archiveName" -OutFile $archivePath
-            Write-Host "==> downloading $archiveName.sha256"
-            Invoke-WebRequest -UseBasicParsing -Uri "$releaseUrl/$archiveName.sha256" -OutFile $checksumPath
-        } catch {
-            throw "release $tag has no asset $archiveName ($($_.Exception.Message))"
+        # Try the native build first. Only a failed download moves on to the next
+        # target; a checksum mismatch below always aborts.
+        $archiveStem = $null
+        $archiveName = $null
+        $archivePath = $null
+        $checksumPath = $null
+        $downloadError = $null
+        for ($i = 0; $i -lt $targets.Count; $i++) {
+            $target = $targets[$i]
+            $archiveStem = "$binaryName-v$version-$target"
+            $archiveName = "$archiveStem.zip"
+            $archivePath = Join-Path $workDir $archiveName
+            $checksumPath = "$archivePath.sha256"
+            try {
+                Write-Host "==> downloading $archiveName"
+                Invoke-WebRequest -UseBasicParsing -Uri "$releaseUrl/$archiveName" -OutFile $archivePath
+                Write-Host "==> downloading $archiveName.sha256"
+                Invoke-WebRequest -UseBasicParsing -Uri "$releaseUrl/$archiveName.sha256" -OutFile $checksumPath
+                $downloadError = $null
+                break
+            } catch {
+                $downloadError = "release $tag has no asset $archiveName ($($_.Exception.Message))"
+                if ($i -lt $targets.Count - 1) {
+                    Write-Warning "$downloadError; trying $($targets[$i + 1])"
+                }
+            }
         }
+        if ($downloadError) { throw $downloadError }
 
         $expected = ((Get-Content -Raw $checksumPath).Trim() -split '\s+')[0].ToLowerInvariant()
         $actual = (Get-FileHash -Algorithm SHA256 -Path $archivePath).Hash.ToLowerInvariant()

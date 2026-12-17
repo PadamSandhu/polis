@@ -48,8 +48,10 @@ irm https://raw.githubusercontent.com/a2aproject/polis/main/install.ps1 | iex
 ```
 
 The scripts cover the same platforms as the release archives: Linux `x86_64`
-and `aarch64`, macOS on Apple silicon, and Windows `x86_64` (ARM64 Windows runs
-it under emulation).
+and `aarch64`, macOS on Apple silicon, and Windows `x86_64` and `aarch64`. On
+ARM64 Windows the script installs the native build. Releases published before
+that build existed carry only the `x86_64` archive, so the script falls back to
+it, and ARM64 Windows runs it under emulation.
 
 ## Homebrew
 
