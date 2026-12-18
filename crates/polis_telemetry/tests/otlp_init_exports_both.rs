@@ -4,18 +4,15 @@
 
 mod common;
 
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use opentelemetry_proto::tonic::common::v1::any_value::Value;
 use opentelemetry_proto::tonic::logs::v1::LogRecord;
 
 use common::MockCollector;
 
-fn body_str(record: &LogRecord) -> Option<&str> {
-    match record.body.as_ref()?.value.as_ref()? {
-        Value::StringValue(s) => Some(s.as_str()),
-        _ => None,
-    }
+fn body_value(record: &LogRecord) -> Option<&Value> {
+    record.body.as_ref()?.value.as_ref()
 }
 
 #[test]
@@ -36,7 +33,6 @@ fn init_exports_traces_and_logs_and_keeps_trace_file_unchanged() {
     std::env::remove_var("POLIS_OTEL_CONSOLE");
     std::env::set_var("POLIS_OTEL_FILE", &file_path);
 
-    let _ = tracing_log::LogTracer::init();
     polis_telemetry::init("polis-init-service");
 
     tracing::info!("startup outside span");
@@ -54,12 +50,10 @@ fn init_exports_traces_and_logs_and_keeps_trace_file_unchanged() {
         .flat_map(|rl| &rl.scope_logs)
         .flat_map(|sl| &sl.log_records)
         .collect();
-    let bodies: Vec<Option<&str>> = records.iter().map(|r| body_str(r)).collect();
-    assert_eq!(
-        bodies,
-        vec![Some("startup outside span"), Some("work inside span")],
-        "expected only the 2 application log records at full trace verbosity"
-    );
+    let bodies: Vec<Option<&Value>> = records.iter().map(|r| body_value(r)).collect();
+    let startup = Value::StringValue("startup outside span".to_string());
+    let work = Value::StringValue("work inside span".to_string());
+    assert_eq!(bodies, vec![Some(&startup), Some(&work)]);
 
     let spans: Vec<_> = trace_requests
         .iter()
@@ -69,23 +63,15 @@ fn init_exports_traces_and_logs_and_keeps_trace_file_unchanged() {
         .collect();
     assert!(spans.iter().any(|s| s.name == "init_span"));
 
-    // `POLIS_OTEL_FILE` uses `tracing_appender::non_blocking`, whose worker
-    // thread flushes asynchronously while `FILE_GUARD` lives for the process.
-    let deadline = Instant::now() + Duration::from_secs(2);
-    let mut file_contents = String::new();
-    while Instant::now() < deadline {
-        file_contents = std::fs::read_to_string(&file_path).unwrap_or_default();
-        if file_contents.contains("startup outside span")
-            && file_contents.contains("work inside span")
-        {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    let file_contents = (0..50)
+        .find_map(|_| {
+            std::thread::sleep(Duration::from_millis(10));
+            std::fs::read_to_string(&file_path)
+                .ok()
+                .filter(|s| s.contains("startup outside span") && s.contains("work inside span"))
+        })
+        .unwrap_or_default();
     let _ = std::fs::remove_file(&file_path);
-    assert!(
-        file_contents.contains("startup outside span")
-            && file_contents.contains("work inside span"),
-        "POLIS_OTEL_FILE must continue writing JSON records alongside OTLP export, got: {file_contents:?}"
-    );
+    assert!(file_contents.contains("startup outside span"));
+    assert!(file_contents.contains("work inside span"));
 }

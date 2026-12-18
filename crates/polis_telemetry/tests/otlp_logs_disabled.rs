@@ -8,6 +8,7 @@ use common::MockCollector;
 
 #[test]
 fn otel_logs_exporter_none_turns_off_logs_and_keeps_traces() {
+    polis_telemetry::shutdown();
     let collector = MockCollector::start();
 
     std::env::set_var(

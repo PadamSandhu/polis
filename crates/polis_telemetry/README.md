@@ -16,7 +16,7 @@ span's trace and span IDs when emitted inside a span).
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Send spans and log records to an OTLP collector |
 | `OTEL_LOGS_EXPORTER` | Set to `none` to turn off OTLP log export and keep traces only |
 | `OTEL_SERVICE_NAME` | Override the service name passed in by the caller |
-| `POLIS_OTEL_CONSOLE` | Also write spans and events to the console |
-| `POLIS_OTEL_FILE` | Also write spans and events to a file |
+| `POLIS_OTEL_CONSOLE` | Also write spans to the console |
+| `POLIS_OTEL_FILE` | Also write spans to a file |
 
 With none of them set, tracing is inert.

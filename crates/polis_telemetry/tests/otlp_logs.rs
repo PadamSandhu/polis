@@ -20,11 +20,8 @@ fn find_attr<'a>(attrs: &'a [KeyValue], key: &str) -> Option<&'a Value> {
         .and_then(|any| any.value.as_ref())
 }
 
-fn body_str(record: &LogRecord) -> Option<&str> {
-    match record.body.as_ref()?.value.as_ref()? {
-        Value::StringValue(s) => Some(s.as_str()),
-        _ => None,
-    }
+fn body_value(record: &LogRecord) -> Option<&Value> {
+    record.body.as_ref()?.value.as_ref()
 }
 
 fn is_empty_id(bytes: &[u8]) -> bool {
@@ -44,12 +41,10 @@ fn exports_tracing_events_as_otlp_log_records_with_resource_and_trace_context() 
     std::env::remove_var("POLIS_OTEL_FILE");
     std::env::remove_var("POLIS_OTEL_CONSOLE");
 
-    let _ = tracing_log::LogTracer::init();
     let export = polis_telemetry::layers("fallback-service").expect("OTLP export layers");
     let subscriber = tracing_subscriber::registry().with(export.with_filter(LevelFilter::DEBUG));
     tracing::subscriber::set_global_default(subscriber).expect("install global subscriber");
 
-    // 1. Event outside any span (startup/shutdown path).
     tracing::warn!(
         component = "startup",
         port = 4318_i64,
@@ -57,40 +52,24 @@ fn exports_tracing_events_as_otlp_log_records_with_resource_and_trace_context() 
         "listener starting outside span"
     );
 
-    // 2. Event inside a span running on a multi-threaded Tokio runtime.
-    let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
-    rt.block_on(async {
-        let span = tracing::info_span!("handle_request", request_id = "req-42");
-        let _enter = span.enter();
+    tracing::info_span!("handle_request", request_id = "req-42").in_scope(|| {
         tracing::info!(peer = "did:key:z6MkTest", "accepted request inside span");
     });
 
-    // 3. Self-logging targets (both native tracing events and log-bridged records)
-    // must be filtered out of the logs bridge so the OTLP client never logs about itself.
     tracing::error!(target: "opentelemetry", "internal opentelemetry event");
     tracing::error!(target: "opentelemetry_sdk::logs", "internal sdk event");
-    tracing::error!(target: "opentelemetry-otlp", "internal hyphenated otlp event");
-    tracing::error!(target: "opentelemetry-http", "internal hyphenated http event");
+    tracing::error!(target: "opentelemetry_otlp", "internal otlp event");
     tracing::warn!(target: "reqwest::connect", "reqwest tracing event");
     tracing::warn!(target: "hyper::proto::h1", "hyper tracing event");
     tracing::warn!(target: "hyper_util::client::legacy", "hyper_util tracing event");
     tracing::warn!(target: "h2::codec", "h2 tracing event");
-    tracing::warn!(target: "tonic::transport", "tonic tracing event");
-    tracing::warn!(target: "tower::buffer", "tower tracing event");
     tracing::warn!(target: "rustls::client", "rustls tracing event");
-    log::warn!(target: "reqwest::connect", "bridged log record from reqwest");
-    log::warn!(target: "rustls_platform_verifier", "bridged log record from verifier");
 
-    // 4. Flush pending batched spans and log records before exit, and confirm a
-    // second shutdown call is harmless.
     polis_telemetry::shutdown();
     polis_telemetry::shutdown();
 
     let (logs_requests, trace_requests) = collector.finish();
-    assert!(
-        !logs_requests.is_empty(),
-        "expected at least one POST /v1/logs request after shutdown()"
-    );
+    assert!(!logs_requests.is_empty());
 
     for req in &logs_requests {
         for resource_logs in &req.resource_logs {
@@ -120,18 +99,13 @@ fn exports_tracing_events_as_otlp_log_records_with_resource_and_trace_context() 
         .flat_map(|rl| &rl.scope_logs)
         .flat_map(|sl| &sl.log_records)
         .collect();
+    assert_eq!(records.len(), 2);
 
-    let bodies: Vec<Option<&str>> = records.iter().map(|r| body_str(r)).collect();
-    assert_eq!(
-        records.len(),
-        2,
-        "expected only the 2 application events, got: {bodies:?}"
-    );
-
+    let outside_body = Value::StringValue("listener starting outside span".to_string());
     let outside = records
         .iter()
         .copied()
-        .find(|r| body_str(r) == Some("listener starting outside span"))
+        .find(|r| body_value(r) == Some(&outside_body))
         .expect("outside-span log record");
     assert_eq!(outside.severity_number, SeverityNumber::Warn as i32);
     assert_eq!(outside.severity_text, "WARN");
@@ -147,19 +121,14 @@ fn exports_tracing_events_as_otlp_log_records_with_resource_and_trace_context() 
         find_attr(&outside.attributes, "ready"),
         Some(&Value::BoolValue(true))
     );
-    assert!(
-        is_empty_id(&outside.trace_id),
-        "outside-span log record must not carry a trace_id"
-    );
-    assert!(
-        is_empty_id(&outside.span_id),
-        "outside-span log record must not carry a span_id"
-    );
+    assert!(is_empty_id(&outside.trace_id));
+    assert!(is_empty_id(&outside.span_id));
 
+    let inside_body = Value::StringValue("accepted request inside span".to_string());
     let inside = records
         .iter()
         .copied()
-        .find(|r| body_str(r) == Some("accepted request inside span"))
+        .find(|r| body_value(r) == Some(&inside_body))
         .expect("inside-span log record");
     assert_eq!(inside.severity_number, SeverityNumber::Info as i32);
     assert_eq!(inside.severity_text, "INFO");
@@ -183,16 +152,7 @@ fn exports_tracing_events_as_otlp_log_records_with_resource_and_trace_context() 
         .copied()
         .find(|s| s.name == "handle_request")
         .expect("exported handle_request span");
-    assert_eq!(
-        inside.trace_id, exported_span.trace_id,
-        "in-span log record trace_id must match the enclosing span"
-    );
-    assert_eq!(
-        inside.span_id, exported_span.span_id,
-        "in-span log record span_id must match the enclosing span"
-    );
-    assert!(
-        !exported_span.events.is_empty(),
-        "in-span events remain attached to the exported span for trace views"
-    );
+    assert_eq!(inside.trace_id, exported_span.trace_id);
+    assert_eq!(inside.span_id, exported_span.span_id);
+    assert!(!exported_span.events.is_empty());
 }

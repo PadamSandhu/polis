@@ -72,31 +72,30 @@ fn export_layers<S>(config: &TelemetryConfig) -> Option<Box<dyn Layer<S> + Send 
 where
     S: Subscriber + for<'span> LookupSpan<'span> + Send + Sync,
 {
-    let (trace_layer, logs_layer) = if !config.otlp_endpoint.is_empty() {
+    // Collect only the active sinks: boxing `Option::None` inside `and_then`
+    // carries `LevelFilter::OFF` as its max-level hint, which would silence
+    // `init` when `POLIS_OTEL_FILE` is unset.
+    let mut active: Vec<Box<dyn Layer<S> + Send + Sync>> = Vec::new();
+
+    if !config.otlp_endpoint.is_empty() {
         let resource = build_resource(&config.service_name);
 
-        let trace_layer = build_provider(&config.otlp_endpoint, resource.clone()).map(|provider| {
+        if let Some(provider) = build_provider(&config.otlp_endpoint, resource.clone()) {
             let tracer = provider.tracer("polis.telemetry");
             let _ = PROVIDER.set(provider);
-            tracing_opentelemetry::layer().with_tracer(tracer)
-        });
+            active.push(Box::new(tracing_opentelemetry::layer().with_tracer(tracer)));
+        }
 
-        let logs_layer = if config.logs_enabled {
-            build_logger_provider(&config.otlp_endpoint, resource).map(|provider| {
+        if config.logs_enabled {
+            if let Some(provider) = build_logger_provider(&config.otlp_endpoint, resource) {
                 let bridge = OpenTelemetryTracingBridge::new(&provider);
                 let _ = LOGGER_PROVIDER.set(provider);
-                FilteredLogsLayer(bridge)
-            })
-        } else {
-            None
-        };
+                active.push(Box::new(FilteredLogsLayer(bridge)));
+            }
+        }
+    }
 
-        (trace_layer, logs_layer)
-    } else {
-        (None, None)
-    };
-
-    let file_layer = config.file_path.as_ref().and_then(|path| {
+    if let Some(file_layer) = config.file_path.as_ref().and_then(|path| {
         let (dir, file_name) = resolve_trace_path(path)?;
         if std::fs::create_dir_all(&dir).is_err() {
             return None;
@@ -114,28 +113,15 @@ where
                 .with_ansi(false)
                 .with_writer(non_blocking),
         )
-    });
-
-    // Compose only the present layers: `Layer::and_then(Some(_), None)` over
-    // `Registry` picks up `Option::None`'s `LevelFilter::OFF` max-level hint
-    // once boxed, which would silence `init` when `POLIS_OTEL_FILE` is unset.
-    let otel_layer: Option<Box<dyn Layer<S> + Send + Sync>> = match (trace_layer, logs_layer) {
-        (Some(trace), Some(logs)) => Some(Box::new(trace.and_then(logs))),
-        (Some(trace), None) => Some(Box::new(trace)),
-        (None, Some(logs)) => Some(Box::new(logs)),
-        (None, None) => None,
-    };
-
-    match (otel_layer, file_layer) {
-        (Some(otel), Some(file)) => Some(Box::new(otel.and_then(file))),
-        (Some(otel), None) => Some(otel),
-        (None, Some(file)) => Some(Box::new(file)),
-        (None, None) => None,
+    }) {
+        active.push(Box::new(file_layer));
     }
+
+    (!active.is_empty()).then(|| Box::new(active) as Box<dyn Layer<S> + Send + Sync>)
 }
 
-/// Suppresses events emitted by OpenTelemetry and the HTTP transport crates so
-/// the OTLP log exporter does not recursively export events about its own HTTP
+/// Suppresses events emitted by OpenTelemetry and the HTTP client crates so the
+/// OTLP log exporter does not recursively export events about its own HTTP
 /// requests, while leaving other layers (such as console output) untouched.
 struct FilteredLogsLayer<L>(L);
 
@@ -149,38 +135,10 @@ where
     }
 
     fn on_event(&self, event: &tracing::Event<'_>, ctx: Context<'_, S>) {
-        if event_from_exporter(event) {
-            return;
-        }
-        self.0.on_event(event, ctx);
-    }
-}
-
-fn event_from_exporter(event: &tracing::Event<'_>) -> bool {
-    let target = event.metadata().target();
-    if is_exporter_target(target) {
-        return true;
-    }
-    if target == "log" {
-        let mut visitor = LogTargetVisitor { suppressed: false };
-        event.record(&mut visitor);
-        return visitor.suppressed;
-    }
-    false
-}
-
-struct LogTargetVisitor {
-    suppressed: bool,
-}
-
-impl tracing::field::Visit for LogTargetVisitor {
-    fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
-        if field.name() == "log.target" && is_exporter_target(value) {
-            self.suppressed = true;
+        if !is_exporter_target(event.metadata().target()) {
+            self.0.on_event(event, ctx);
         }
     }
-
-    fn record_debug(&mut self, _field: &tracing::field::Field, _value: &dyn std::fmt::Debug) {}
 }
 
 fn matches_crate_target(target: &str, crate_name: &str) -> bool {
@@ -192,9 +150,9 @@ fn matches_crate_target(target: &str, crate_name: &str) -> bool {
 
 fn is_exporter_target(target: &str) -> bool {
     if target == "opentelemetry"
-        || target.strip_prefix("opentelemetry").is_some_and(|rest| {
-            rest.starts_with("::") || rest.starts_with('_') || rest.starts_with('-')
-        })
+        || target
+            .strip_prefix("opentelemetry")
+            .is_some_and(|rest| rest.starts_with("::") || rest.starts_with('_'))
     {
         return true;
     }
@@ -203,17 +161,10 @@ fn is_exporter_target(target: &str) -> bool {
         "reqwest",
         "hyper",
         "hyper_util",
-        "hyper-util",
         "hyper_rustls",
-        "hyper-rustls",
         "h2",
         "rustls",
         "rustls_platform_verifier",
-        "rustls-platform-verifier",
-        "tonic",
-        "tower",
-        "tower_http",
-        "tower-http",
     ];
     TRANSPORT_CRATES
         .iter()
@@ -509,6 +460,9 @@ mod tests {
         std::env::set_var("POLIS_OTEL_CONSOLE", "true");
         assert!(layers::<tracing_subscriber::Registry>("svc").is_none());
 
+        std::env::set_var("OTEL_EXPORTER_OTLP_ENDPOINT", "http://[::1");
+        assert!(layers::<tracing_subscriber::Registry>("svc").is_none());
+
         std::env::set_var("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:9");
         assert!(layers::<tracing_subscriber::Registry>("svc").is_some());
 
@@ -598,9 +552,9 @@ mod tests {
             "opentelemetry::global",
             "opentelemetry_sdk",
             "opentelemetry_sdk::logs",
-            "opentelemetry-otlp",
-            "opentelemetry-http",
-            "opentelemetry-appender-tracing",
+            "opentelemetry_otlp",
+            "opentelemetry_http",
+            "opentelemetry_appender_tracing",
             "reqwest",
             "reqwest::connect",
             "hyper",
@@ -611,9 +565,6 @@ mod tests {
             "h2::codec",
             "rustls::client",
             "rustls_platform_verifier",
-            "tonic::transport",
-            "tower::buffer",
-            "tower_http::trace",
         ] {
             assert!(
                 is_exporter_target(suppressed),
@@ -626,6 +577,9 @@ mod tests {
             "polisctl",
             "agentbridge",
             "agentbridge_cli::commands::register",
+            "tonic::transport",
+            "tower::buffer",
+            "tower_http::trace",
             "opentelemetryfoo",
             "hyperdrive",
             "reqwest_consumer",

@@ -18,7 +18,7 @@ pub struct MockCollector {
     stop: Arc<AtomicBool>,
     logs_requests: Arc<Mutex<Vec<ExportLogsServiceRequest>>>,
     trace_requests: Arc<Mutex<Vec<ExportTraceServiceRequest>>>,
-    accept_thread: Option<JoinHandle<()>>,
+    accept_thread: JoinHandle<()>,
 }
 
 impl MockCollector {
@@ -46,9 +46,7 @@ impl MockCollector {
                 }));
             }
             for handle in handlers {
-                if let Err(payload) = handle.join() {
-                    std::panic::resume_unwind(payload);
-                }
+                handle.join().expect("collector handler join");
             }
         });
 
@@ -57,21 +55,19 @@ impl MockCollector {
             stop,
             logs_requests,
             trace_requests,
-            accept_thread: Some(accept_thread),
+            accept_thread,
         }
     }
 
     pub fn finish(
-        mut self,
+        self,
     ) -> (
         Vec<ExportLogsServiceRequest>,
         Vec<ExportTraceServiceRequest>,
     ) {
         self.stop.store(true, Ordering::Release);
         let _ = TcpStream::connect(self.addr);
-        if let Some(handle) = self.accept_thread.take() {
-            handle.join().expect("collector thread join");
-        }
+        self.accept_thread.join().expect("collector thread join");
         let logs = self.logs_requests.lock().expect("logs lock").clone();
         let traces = self.trace_requests.lock().expect("traces lock").clone();
         (logs, traces)
@@ -83,58 +79,54 @@ fn handle_connection(
     logs_sink: &Mutex<Vec<ExportLogsServiceRequest>>,
     traces_sink: &Mutex<Vec<ExportTraceServiceRequest>>,
 ) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    let cloned = match stream.try_clone() {
-        Ok(s) => s,
-        Err(_) => return,
-    };
-    let mut reader = BufReader::new(cloned);
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .expect("read timeout");
+    let mut reader = BufReader::new(stream.try_clone().expect("clone collector stream"));
 
     let mut request_line = String::new();
-    if reader.read_line(&mut request_line).unwrap_or(0) == 0 {
-        return;
-    }
+    reader
+        .read_line(&mut request_line)
+        .expect("read request line");
     let path = request_line
         .split_whitespace()
         .nth(1)
-        .unwrap_or("")
+        .expect("request path")
         .to_string();
 
     let mut content_length = 0usize;
     loop {
         let mut header_line = String::new();
-        if reader.read_line(&mut header_line).unwrap_or(0) == 0 {
-            return;
-        }
-        if header_line == "\r\n" || header_line == "\n" {
+        reader
+            .read_line(&mut header_line)
+            .expect("read header line");
+        if header_line.trim().is_empty() {
             break;
         }
-        if let Some((name, value)) = header_line.split_once(':') {
-            if name.trim().eq_ignore_ascii_case("content-length") {
-                content_length = value.trim().parse().unwrap_or(0);
-            }
+        let (name, value) = header_line.split_once(':').expect("HTTP header");
+        if name.trim().eq_ignore_ascii_case("content-length") {
+            content_length = value.trim().parse().expect("content-length");
         }
     }
 
     let mut body = vec![0u8; content_length];
-    if reader.read_exact(&mut body).is_err() {
-        return;
+    reader.read_exact(&mut body).expect("read OTLP body");
+
+    assert!(
+        path == "/v1/logs" || path == "/v1/traces",
+        "unexpected OTLP request path: {path}"
+    );
+    if path == "/v1/logs" {
+        let decoded = ExportLogsServiceRequest::decode(body.as_slice()).expect("decode OTLP logs");
+        logs_sink.lock().expect("logs lock").push(decoded);
+    } else {
+        let decoded =
+            ExportTraceServiceRequest::decode(body.as_slice()).expect("decode OTLP traces");
+        traces_sink.lock().expect("traces lock").push(decoded);
     }
 
-    match path.as_str() {
-        "/v1/logs" => {
-            let decoded =
-                ExportLogsServiceRequest::decode(body.as_slice()).expect("decode OTLP logs");
-            logs_sink.lock().expect("logs lock").push(decoded);
-        }
-        "/v1/traces" => {
-            let decoded =
-                ExportTraceServiceRequest::decode(body.as_slice()).expect("decode OTLP traces");
-            traces_sink.lock().expect("traces lock").push(decoded);
-        }
-        other => panic!("unexpected OTLP request path: {other}"),
-    }
-
-    let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-    let _ = stream.flush();
+    stream
+        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        .expect("write HTTP 200");
+    stream.flush().expect("flush HTTP 200");
 }

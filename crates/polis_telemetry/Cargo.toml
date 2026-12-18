@@ -25,8 +25,6 @@ tracing-subscriber = { version = "0.3", features = ["json"] }
 tracing-appender = "0.2"
 
 [dev-dependencies]
-log = "0.4"
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "logs", "trace"] }
 prost = "0.14"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-tracing-log = "0.2"

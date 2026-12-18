@@ -24,9 +24,8 @@ When OTLP export is enabled, `tracing` spans are sent to `/v1/traces` and
 service resource. Events emitted outside any span still reach `/v1/logs`;
 events inside a span carry that span's trace and span IDs and remain attached
 to the span for trace views. Self-logging targets from OpenTelemetry and the
-HTTP transport (`opentelemetry*`, `reqwest`, `hyper`, `h2`, `rustls`, `tonic`,
-`tower`) are filtered out of the logs bridge so the exporter does not log its
-own requests.
+HTTP client (`opentelemetry*`, `reqwest`, `hyper`, `h2`, `rustls`) are filtered
+out of the logs bridge so the exporter does not log its own requests.
 
 ## Environment variables
 
