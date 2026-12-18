@@ -46,7 +46,9 @@ impl MockCollector {
                 }));
             }
             for handle in handlers {
-                let _ = handle.join();
+                if let Err(payload) = handle.join() {
+                    std::panic::resume_unwind(payload);
+                }
             }
         });
 

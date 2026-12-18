@@ -280,19 +280,21 @@ pub fn shutdown() {
 
 fn traces_endpoint(endpoint: &str) -> String {
     let trimmed = endpoint.trim_end_matches('/');
-    if trimmed.ends_with("/v1/traces") {
-        trimmed.to_string()
+    let base = trimmed.strip_suffix("/v1/logs").unwrap_or(trimmed);
+    if base.ends_with("/v1/traces") {
+        base.to_string()
     } else {
-        format!("{trimmed}/v1/traces")
+        format!("{base}/v1/traces")
     }
 }
 
 fn logs_endpoint(endpoint: &str) -> String {
     let trimmed = endpoint.trim_end_matches('/');
-    if trimmed.ends_with("/v1/logs") {
-        trimmed.to_string()
+    let base = trimmed.strip_suffix("/v1/traces").unwrap_or(trimmed);
+    if base.ends_with("/v1/logs") {
+        base.to_string()
     } else {
-        format!("{trimmed}/v1/logs")
+        format!("{base}/v1/logs")
     }
 }
 
@@ -555,6 +557,10 @@ mod tests {
             traces_endpoint("http://collector.example:4318/v1/traces/"),
             "http://collector.example:4318/v1/traces"
         );
+        assert_eq!(
+            traces_endpoint("http://collector.example:4318/v1/logs"),
+            "http://collector.example:4318/v1/traces"
+        );
     }
 
     #[test]
@@ -573,6 +579,14 @@ mod tests {
         );
         assert_eq!(
             logs_endpoint("http://collector.example:4318/v1/logs/"),
+            "http://collector.example:4318/v1/logs"
+        );
+        assert_eq!(
+            logs_endpoint("http://localhost:4318/v1/traces"),
+            "http://localhost:4318/v1/logs"
+        );
+        assert_eq!(
+            logs_endpoint("http://collector.example:4318/v1/traces/"),
             "http://collector.example:4318/v1/logs"
         );
     }
