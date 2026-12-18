@@ -11,17 +11,22 @@ repository.workspace = true
 name = "polis_telemetry"
 
 [dependencies]
-opentelemetry = "0.33"
-opentelemetry_sdk = "0.33"
+opentelemetry = { version = "0.33", features = ["logs"] }
+opentelemetry_sdk = { version = "0.33", features = ["logs"] }
+opentelemetry-appender-tracing = "0.33"
 # `reqwest-rustls` turns on reqwest's own rustls feature, which installs the
 # aws-lc-rs provider. Without it the OTLP HTTP exporter panics on the first
 # client build; it used to arrive by feature unification from crates that are
 # no longer in this workspace.
-opentelemetry-otlp = { version = "0.33", features = ["http-proto", "reqwest-blocking-client", "reqwest-rustls"] }
+opentelemetry-otlp = { version = "0.33", features = ["http-proto", "logs", "reqwest-blocking-client", "reqwest-rustls"] }
 tracing = "0.1"
 tracing-opentelemetry = "0.34"
 tracing-subscriber = { version = "0.3", features = ["json"] }
 tracing-appender = "0.2"
 
 [dev-dependencies]
+log = "0.4"
+opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "logs", "trace"] }
+prost = "0.14"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+tracing-log = "0.2"

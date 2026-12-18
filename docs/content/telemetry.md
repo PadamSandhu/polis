@@ -14,22 +14,33 @@ Two entry points, either called once per process:
   wants only the export layers. Returns `None` when neither OTLP nor a trace
   file is configured.
 
-Export is batched on its own thread, so ending a span never blocks inside an
-async reactor. Because it is batched, queued spans are lost if the process
-simply exits — call **`shutdown()`** on the way out to flush and stop the
-exporter.
+Export is batched on background threads, so ending a span or emitting an event
+never blocks inside an async reactor. Because it is batched, queued spans and
+log records are lost if the process simply exits — call **`shutdown()`** on the
+way out to flush and stop the exporters.
+
+When OTLP export is enabled, `tracing` spans are sent to `/v1/traces` and
+`tracing` events are sent to `/v1/logs` as OTLP log records sharing the same
+service resource. Events emitted outside any span still reach `/v1/logs`;
+events inside a span carry that span's trace and span IDs and remain attached
+to the span for trace views. Self-logging targets from OpenTelemetry and the
+HTTP transport (`opentelemetry*`, `reqwest`, `hyper`, `h2`, `rustls`, `tonic`,
+`tower`) are filtered out of the logs bridge so the exporter does not log its
+own requests.
 
 ## Environment variables
 
 | Variable | Effect |
 | --- | --- |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP/HTTP base endpoint, e.g. `http://localhost:4318` |
+| `OTEL_LOGS_EXPORTER` | Set to `none` to disable OTLP log export while keeping traces |
 | `OTEL_SERVICE_NAME` | Overrides the reported service name |
-| `POLIS_OTEL_CONSOLE` | Set to `1`, `true` or `yes` to print spans to stdout. It works alongside OTLP export |
+| `POLIS_OTEL_CONSOLE` | Set to `1`, `true` or `yes` to print spans and events to stdout. It works alongside OTLP export |
 | `POLIS_OTEL_FILE` | Write JSON trace records to a file, one object per line |
 
-`OTEL_EXPORTER_OTLP_ENDPOINT` is a base URL per the OpenTelemetry spec; the
-signal path is completed internally, so a bare base endpoint works.
+`OTEL_EXPORTER_OTLP_ENDPOINT` is a base URL per the OpenTelemetry spec;
+`/v1/traces` and `/v1/logs` are completed internally, so a bare base endpoint
+works for both signals.
 
 ## A local collector
 
@@ -45,6 +56,9 @@ exporters:
 service:
   pipelines:
     traces:
+      receivers: [otlp]
+      exporters: [logging]
+    logs:
       receivers: [otlp]
       exporters: [logging]
 ```
