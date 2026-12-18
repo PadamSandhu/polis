@@ -135,10 +135,32 @@ where
     }
 
     fn on_event(&self, event: &tracing::Event<'_>, ctx: Context<'_, S>) {
-        if !is_exporter_target(event.metadata().target()) {
+        if !event_from_exporter(event) {
             self.0.on_event(event, ctx);
         }
     }
+}
+
+fn event_from_exporter(event: &tracing::Event<'_>) -> bool {
+    let target = event.metadata().target();
+    if target == "log" {
+        let mut visitor = LogTargetVisitor(false);
+        event.record(&mut visitor);
+        return visitor.0;
+    }
+    is_exporter_target(target)
+}
+
+struct LogTargetVisitor(bool);
+
+impl tracing::field::Visit for LogTargetVisitor {
+    fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+        if field.name() == "log.target" && is_exporter_target(value) {
+            self.0 = true;
+        }
+    }
+
+    fn record_debug(&mut self, _field: &tracing::field::Field, _value: &dyn std::fmt::Debug) {}
 }
 
 fn matches_crate_target(target: &str, crate_name: &str) -> bool {

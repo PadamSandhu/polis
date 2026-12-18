@@ -138,6 +138,7 @@ dependencies = [
 name = "agntcy-polis-telemetry"
 version = "0.3.1"
 dependencies = [
+ "log",
  "opentelemetry",
  "opentelemetry-appender-tracing",
  "opentelemetry-otlp",
@@ -147,6 +148,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-appender",
+ "tracing-log",
  "tracing-opentelemetry",
  "tracing-subscriber",
 ]

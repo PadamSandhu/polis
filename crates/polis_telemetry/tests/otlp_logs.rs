@@ -41,6 +41,7 @@ fn exports_tracing_events_as_otlp_log_records_with_resource_and_trace_context() 
     std::env::remove_var("POLIS_OTEL_FILE");
     std::env::remove_var("POLIS_OTEL_CONSOLE");
 
+    let _ = tracing_log::LogTracer::init();
     let export = polis_telemetry::layers("fallback-service").expect("OTLP export layers");
     let subscriber = tracing_subscriber::registry().with(export.with_filter(LevelFilter::DEBUG));
     tracing::subscriber::set_global_default(subscriber).expect("install global subscriber");
@@ -64,6 +65,8 @@ fn exports_tracing_events_as_otlp_log_records_with_resource_and_trace_context() 
     tracing::warn!(target: "hyper_util::client::legacy", "hyper_util tracing event");
     tracing::warn!(target: "h2::codec", "h2 tracing event");
     tracing::warn!(target: "rustls::client", "rustls tracing event");
+    log::warn!(target: "reqwest::connect", "bridged reqwest diagnostic");
+    log::warn!(target: "rustls_platform_verifier", "bridged verifier diagnostic");
 
     polis_telemetry::shutdown();
     polis_telemetry::shutdown();
