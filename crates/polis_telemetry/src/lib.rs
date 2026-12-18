@@ -373,6 +373,10 @@ mod tests {
         let (dir, file) = resolve_trace_path("trace.jsonl").expect("path");
         assert_eq!(dir, PathBuf::new());
         assert_eq!(file, "trace.jsonl");
+
+        let (root_dir, root_file) = resolve_trace_path("/").expect("root fallback");
+        assert_eq!(root_dir, PathBuf::from("."));
+        assert_eq!(root_file, "traces.jsonl");
     }
 
     #[test]
