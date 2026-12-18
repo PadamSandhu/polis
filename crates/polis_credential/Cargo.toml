@@ -1,6 +1,6 @@
 [package]
 name = "agntcy-polis-credential"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 rust-version.workspace = true
 description = "Verifiable credential vault and SD-JWT handling for polis."
@@ -14,7 +14,7 @@ name = "polis_credential"
 testkit = []
 
 [dependencies]
-polis_secrets = { package = "agntcy-polis-secrets", version = "0.6.1", path = "../polis_secrets" }
+polis_secrets = { package = "agntcy-polis-secrets", version = "0.6.2", path = "../polis_secrets" }
 polis_identity = { package = "agntcy-polis-identity", version = "0.6.1", path = "../polis_identity" }
 base64 = "0.23"
 ed25519-dalek = "2.2"
